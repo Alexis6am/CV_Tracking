@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+Images/
+Videos/
+notebooks/.ipynb_checkpoints/

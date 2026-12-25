@@ -1,0 +1,54 @@
+import numpy as np
+import cv2 as cv
+
+cap = cv.VideoCapture("../videos/test2.mp4")
+
+ret, frame = cap.read()
+bbox = cv.selectROI('select', frame, False)
+
+x, y, w, h = bbox
+
+roi = frame[y:y+h, x:x+w]
+
+lower_red1 = np.array([0, 120, 40])
+upper_red1 = np.array([10, 255, 255])
+
+lower_red2 = np.array([170, 120, 40])
+upper_red2 = np.array([179, 255, 255])
+
+
+hsv_roi = cv.cvtColor(roi, cv.COLOR_BGR2HSV)
+
+mask = cv.bitwise_or(
+    cv.inRange(hsv_roi, lower_red1, upper_red1),
+    cv.inRange(hsv_roi, lower_red2, upper_red2),
+)
+roi_hist = cv.calcHist([hsv_roi], [0], mask, [180], [0, 180])
+cv.normalize(roi_hist, roi_hist, 0, 255, cv.NORM_MINMAX)
+
+term_crit = (cv.TERM_CRITERIA_EPS | cv.TERM_CRITERIA_COUNT, 10, 1)
+
+track_window = bbox
+
+while True:
+    ret, frame = cap.read()
+    if not ret:
+        break
+
+    hsv = cv.cvtColor(frame, cv.COLOR_BGR2HSV)
+    dst = cv.calcBackProject([hsv], [0], roi_hist, [0, 180], 1)
+
+    frame_mask = cv.bitwise_or(
+        cv.inRange(hsv, lower_red1, upper_red1),
+        cv.inRange(hsv, lower_red2, upper_red2),
+    )
+    dst = cv.bitwise_and(dst, frame_mask)
+
+    _, track_window = cv.meanShift(dst, track_window, term_crit)
+
+    x, y, w, h = track_window
+    cv.rectangle(frame, (x, y), (x + w, y + h), (255, 0, 0), 2)
+    cv.imshow("gfg", frame)
+
+    if cv.waitKey(30) & 0xFF == 27:
+        break
