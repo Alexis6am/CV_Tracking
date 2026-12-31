@@ -19,24 +19,29 @@ upper_red2 = np.array([179, 255, 255])
 
 hsv_roi = cv.cvtColor(roi, cv.COLOR_BGR2HSV)
 
-mask = cv.bitwise_or(
-    cv.inRange(hsv_roi, lower_red1, upper_red1),
-    cv.inRange(hsv_roi, lower_red2, upper_red2),
+mask = cv.bitwise_or(   #either one is 255 or 0 it is.
+    cv.inRange(hsv_roi, lower_red1, upper_red1), #makes a mask (0 or 255) out of all the numbers that were passed
+    cv.inRange(hsv_roi, lower_red2, upper_red2), #same here
 )
 roi_hist = cv.calcHist([hsv_roi], [0], mask, [180], [0, 180])
-cv.normalize(roi_hist, roi_hist, 0, 255, cv.NORM_MINMAX)
 
-term_crit = (cv.TERM_CRITERIA_EPS | cv.TERM_CRITERIA_COUNT, 10, 1)
+cv.normalize(roi_hist, roi_hist, 0, 255, cv.NORM_MINMAX) #everything gets normalized 
 
-track_window = bbox
+term_crit = (cv.TERM_CRITERIA_EPS | cv.TERM_CRITERIA_COUNT, 10, 1) #The criteria that will be used insie of MeanShift
+#COUNT: stop after at most 10 iterations
+#EPS: stop when the window moves less than about 1 pixel
+# Claude said: Keep iterating until the window 
+# barely moves (less than 1 pixel), 
+# OR until you've performed 10 iterations. Whichever happens first. 
+track_window = bbox #gets the tuple out of this
 
 while True:
-    ret, frame = cap.read()
+    ret, frame = cap.read() #current frame and if it was able to be read
     if not ret:
-        break
+        break #break if no more frames or if frame couldn't be read
 
-    hsv = cv.cvtColor(frame, cv.COLOR_BGR2HSV)
-    dst = cv.calcBackProject([hsv], [0], roi_hist, [0, 180], 1)
+    hsv = cv.cvtColor(frame, cv.COLOR_BGR2HSV) #frame to hsv
+    dst = cv.calcBackProject([hsv], [0], roi_hist, [0, 180], 1) #No idea
 
     frame_mask = cv.bitwise_or(
         cv.inRange(hsv, lower_red1, upper_red1),
@@ -44,7 +49,7 @@ while True:
     )
     dst = cv.bitwise_and(dst, frame_mask)
 
-    _, track_window = cv.meanShift(dst, track_window, term_crit)
+    _, track_window = cv.meanShift(dst, track_window, term_crit) #runs from right to left 
 
     x, y, w, h = track_window
     cv.rectangle(frame, (x, y), (x + w, y + h), (255, 0, 0), 2)

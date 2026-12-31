@@ -31,7 +31,7 @@ print("Biggest cell:", roi_hist.max())
 print("Cells with data:", np.count_nonzero(roi_hist), "of", roi_hist.size)
 
 plt.subplot(121)
-plt.imshow(roi_hist, aspect='auto')
+plt.imshow(roi_hist, aspect='auto') #aspectratio and scaling for the image showed
 plt.xlabel('S')
 plt.ylabel('H')
 plt.colorbar()
