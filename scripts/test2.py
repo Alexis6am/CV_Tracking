@@ -30,7 +30,7 @@ print(sum(cv.countNonZero(m) for m in allMasks))
 
 cv.normalize(roi_hist,roi_hist,0,255,cv.NORM_MINMAX)
 roi_histNorm = roi_hist.reshape(1,-1)
-
+'''
 plt.figure(figsize=(12, 4))
 plt.subplot(121)
 plt.title('Raw histogram')
@@ -46,22 +46,42 @@ plt.imshow(roi_histNorm, aspect="auto")
 plt.xlabel("Hue")
 plt.yticks([])
 plt.colorbar(label='relative frequency (0-255)')
-
+plt.suptitle("Using histograms", fontsize=14, fontweight="bold")
 plt.tight_layout()
 plt.show()
+'''
 
-criteria = (cv.TERM_CRITERIA_COUNT | cv.TERM_CRITERIA_EPS, 1,10) #for the two numbers: maxCount, Epsilon
+criteriaF = (cv.TERM_CRITERIA_COUNT | cv.TERM_CRITERIA_EPS, 1,20) #for the two numbers: maxCount, Epsilon
+
+
+bbox = (101, 736, 46, 106)
+tracked_window = (101, 736, 46, 106)
+x,y,w,h  = bbox
+
+draw_color = [51, 153, 255]
+points = []
+
+print(bbox)
+
 while(True):
     ret, frame = cap.read()
     if ret is False:
         break
 
     hsv = cv.cvtColor(frame, cv.COLOR_BGR2HSV)
-    backproj = cv.calcBackProject([hsv], [0], roi_hist, [0,1], scale=1) #so this is not a mask, this is a score map (more values than 0 and 255)
-    cv.imshow('BackProj', backproj) 
+    backproj = cv.calcBackProject([hsv], [0], roi_hist, [0,180], scale=1) #so this is not a mask, this is a score map (more values than 0 and 255)
+    
 
-    maskF = cv.inRange(backproj, np.array((0.,60.,32.)), np.array((179.,255.,255.)))
+    maskF = cv.inRange(hsv, np.array((0.,60.,32.)), np.array((179.,255.,255.)))
 
     backproj = cv.bitwise_and(backproj, maskF)
-    _, tracked_window = cv.meanShift()
-                       
+    cv.imshow('BackProj', backproj) 
+    _, tracked_window = cv.meanShift(backproj,tracked_window,criteria=criteriaF)
+    x, y, w, h = tracked_window
+    #cv.rectangle(frame, (x,y), (x+w, y+h),(255, 0, 0),2)
+    cv.circle(frame,(x+(w//2),y), 1, (0,0,255), 4)
+
+    cv.imshow("MINE",frame)
+
+    if cv.waitKey(30) & 0xFF == 27:
+        break
