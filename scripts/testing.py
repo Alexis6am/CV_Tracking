@@ -1,45 +1,71 @@
+import cv2
 import numpy as np
-import cv2 as cv
-import matplotlib.pyplot as plt
 
-cap = cv.VideoCapture("../videos/test2.mp4")
+W, H = 640, 480  # Frame width & height
 
-ret, frame = cap.read()
-bbox = cv.selectROI('select', frame, False)
+cap = cv2.VideoCapture("../videos/test2.mp4")
+cap.set(3, W)
+cap.set(4, H)
+cap.set(10, 150)
 
-x, y, w, h = bbox
-
-roi = frame[y:y+h, x:x+w]
-
-lower_red1 = np.array([0, 120, 40])
-upper_red1 = np.array([10, 255, 255])
-
-lower_red2 = np.array([170, 120, 40])
-upper_red2 = np.array([179, 255, 255])
+# HSV ranges for tracking colors
+color_ranges = [
+    [0, 120, 40, 10, 255, 255], # h low,s low,v low - h high,s high, v high 
+    [170, 120, 40, 179, 255, 255]
+]
 
 
-hsv_roi = cv.cvtColor(roi, cv.COLOR_BGR2HSV)
 
-mask = cv.bitwise_or(
-    cv.inRange(hsv_roi, lower_red1, upper_red1),
-    cv.inRange(hsv_roi, lower_red2, upper_red2),
-)
-roi_hist = cv.calcHist([hsv_roi], [0, 1], None, [30, 2], [0, 180, 0, 256])
-cv.normalize(roi_hist, roi_hist, 0, 255, cv.NORM_MINMAX)
-print("Biggest cell:", roi_hist.max())
+# Corresponding BGR values for drawing
+draw_colors = [
+    [255, 0, 255],
+    [255,0,255]
+]
 
-print("Cells with data:", np.count_nonzero(roi_hist), "of", roi_hist.size)
+points = []  # [x, y, color_id]
 
-plt.subplot(121)
-plt.imshow(roi_hist, aspect='auto') #aspectratio and scaling for the image showed
-plt.xlabel('S')
-plt.ylabel('H')
-plt.colorbar()
 
-plt.subplot(122)
-plt.plot(roi_hist)
-plt.xlabel('H (hue)')
-plt.ylabel('Normalized count (0-255)')
-plt.xlim([0, 32])
-plt.ylim([0, 100])
-plt.show()
+def find_color(img, ranges, bgr_vals):
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+    new_pts = []
+    for idx, rng in enumerate(ranges): #gives index and the result of it
+        lower, upper = np.array(rng[:3]), np.array(rng[3:]) 
+        mask = cv2.inRange(hsv, lower, upper) #remember, mask from the ranges
+        cx, cy = get_contour_center(mask) #look at the function below  <----
+
+
+        cv2.circle(result, (cx, cy), 15, bgr_vals[idx], cv2.FILLED)
+        if cx != 0 and cy != 0:
+            new_pts.append([cx, cy, idx])
+    return new_pts
+
+
+def get_contour_center(mask):
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE) #external mask
+    cx, cy, w, h = 0, 0, 0, 0
+    for cnt in contours:
+        if cv2.contourArea(cnt) > 500:
+            peri = cv2.arcLength(cnt, True)
+            approx = cv2.approxPolyDP(cnt, 0.02 * peri, True)
+            x, y, w, h = cv2.boundingRect(approx)
+            return x + w // 2, y
+    return cx, cy
+
+
+def draw_canvas(pts, bgr_vals):
+    for x, y, color_id in pts:
+        cv2.circle(result, (x, y), 10, bgr_vals[color_id], cv2.FILLED)
+
+
+while True:
+    ret, frame = cap.read()
+    result = frame.copy()
+    new_pts = find_color(frame, color_ranges, draw_colors)
+    if new_pts:
+        points.extend(new_pts)
+    if points:
+        draw_canvas(points, draw_colors)
+
+    cv2.imshow("Result", result)
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break

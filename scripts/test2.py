@@ -53,13 +53,35 @@ plt.show()
 
 criteriaF = (cv.TERM_CRITERIA_COUNT | cv.TERM_CRITERIA_EPS, 1,20) #for the two numbers: maxCount, Epsilon
 
+hsv = cv.cvtColor(frame, cv.COLOR_BGR2HSV)
+backproj = cv.calcBackProject([hsv], [0], roi_hist, [0,180], scale=1) 
+_,binary = cv.threshold(backproj,150,255,cv.THRESH_BINARY)
+contours,_ = cv.findContours(binary,cv.RETR_EXTERNAL,cv.CHAIN_APPROX_NONE)
+largest_contour = max(contours, key=cv.contourArea)
 
-bbox = (101, 736, 46, 106)
-tracked_window = (101, 736, 46, 106)
+'''
+largest_index, largest_contour = max(
+    enumerate(contours),  #gives index and the result of it
+    key=lambda item: cv.contourArea(item[1])
+)
+
+print(largest_index , "<--  here")
+idx, cont = enumerate(contours)
+
+largest_index, largest_contour = max(
+    (idx, cont),  #gives index and the result of it
+    key=cv.contourArea(cont)
+)
+'''
+
+bbox = cv.boundingRect(contours[6])
+
+#bbox = (101, 736, 46, 106)
+tracked_window = bbox
 x,y,w,h  = bbox
 
 draw_color = [51, 153, 255]
-points = []
+points = [] # [x, y, color_id]
 
 print(bbox)
 
